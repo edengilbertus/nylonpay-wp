@@ -7,8 +7,8 @@
  *
  * Wire contract (matches the platform's sendMerchantWebhook):
  *   - POST body: {"delivery_id": "...", "event": "transaction.*", "payload": {...}, "timestamp": "..."}
- *   - "x-nylon-signature" header: lowercase hex HMAC-SHA256 of the raw body
- *     using the webhook secret.
+ *   - "x-nylon-signature-v2" header: lowercase hex HMAC-SHA-512 of the raw body (preferred).
+ *   - "x-nylon-signature" header: lowercase hex HMAC-SHA-256 of the raw body.
  *   - Events sent today: transaction.successful, transaction.failed,
  *     transaction.cancelled, transaction.processing.
  *
@@ -70,7 +70,10 @@ class Nylon_Pay_Webhook {
 			}
 		}
 
-		$signature = (string) $request->get_header( 'x-nylon-signature' );
+		$signature = (string) $request->get_header( 'x-nylon-signature-v2' );
+		if ( '' === $signature ) {
+			$signature = (string) $request->get_header( 'x-nylon-signature' );
+		}
 		if ( '' === $signature ) {
 			return new WP_REST_Response( array( 'error' => 'Missing signature header' ), 400 );
 		}

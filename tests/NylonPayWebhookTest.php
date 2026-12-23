@@ -208,4 +208,20 @@ final class NylonPayWebhookTest extends Nylon_Pay_TestCase {
 		$this->assertStringContainsString( 'Payer declined the prompt', $order->update_status_calls[0][1] );
 		$this->assertStringContainsString( $this->reference, $order->update_status_calls[0][1] );
 	}
+
+	public function test_accepts_v2_sha512_signature_header(): void {
+		$order = $this->register_matching_order();
+		$raw   = wp_json_encode( $this->body() );
+		$req   = new WP_REST_Request( array(
+			'__body'    => $raw,
+			'__headers' => array(
+				'X-Nylon-Signature-V2' => hash_hmac( 'sha512', $raw, self::SECRET ),
+			),
+		) );
+
+		$response = Nylon_Pay_Webhook::handle( $req );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $order->is_paid() );
+	}
 }

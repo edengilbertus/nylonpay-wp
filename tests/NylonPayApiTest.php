@@ -146,5 +146,26 @@ final class NylonPayApiTest extends Nylon_Pay_TestCase {
 		$sig = hash_hmac( 'sha256', $raw, 'whsec_test' );
 		$this->assertTrue( Nylon_Pay_API::verify_webhook_signature( $raw, $sig, 'whsec_test' ) );
 		$this->assertFalse( Nylon_Pay_API::verify_webhook_signature( $raw, strtoupper( $sig ), 'whsec_test' ) );
+
+		$sig_v2 = hash_hmac( 'sha512', $raw, 'whsec_test' );
+		$this->assertTrue( Nylon_Pay_API::verify_webhook_signature( $raw, $sig_v2, 'whsec_test' ) );
+		$this->assertFalse( Nylon_Pay_API::verify_webhook_signature( $raw, strtoupper( $sig_v2 ), 'whsec_test' ) );
+	}
+
+	public function test_accepts_v2_sha512_response_signature(): void {
+		$api = new Nylon_Pay_API( self::API_KEY, self::API_SECRET );
+		$GLOBALS['npt_remote_post_responder'] = function ( $url, $args ) {
+			$nonce = $args['headers']['x-nylon-nonce'];
+			$data  = array( 'status' => 'successful', '_requestNonce' => $nonce );
+			$data['_responseSignature'] = hash_hmac( 'sha512', Nylon_Pay_API::canonical_json( (object) $data ), self::API_SECRET );
+			return array(
+				'body'     => json_encode( array( 'status' => true, 'data' => $data ) ),
+				'response' => array( 'code' => 200 ),
+			);
+		};
+
+		$res = $api->get_status( '550e8400-e29b-41d4-a716-446655440000' );
+		$this->assertTrue( $res['success'] );
+		$this->assertSame( 'successful', $res['data']['status'] );
 	}
 }

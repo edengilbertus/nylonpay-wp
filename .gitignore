@@ -2,3 +2,4 @@
 .DS_Store
 .gstack/
 .phpunit.result.cache
+tools/phpunit.phar

@@ -173,11 +173,12 @@ class Nylon_Pay_API {
 	/**
 	 * Verify a webhook signature from the Nylon Pay platform.
 	 *
-	 * The signature arrives in the `x-nylon-signature` HTTP header as canonical
-	 * 64-character lowercase hex HMAC-SHA256 over the raw request body bytes.
+	 * Accepts either the `x-nylon-signature-v2` header (128-character lowercase
+	 * hex HMAC-SHA-512) or the `x-nylon-signature` header (64-character lowercase
+	 * hex HMAC-SHA-256) computed over the raw request body bytes.
 	 *
 	 * @param string $raw_body  Raw POST body string received from Nylon Pay.
-	 * @param string $signature The x-nylon-signature header value.
+	 * @param string $signature The x-nylon-signature-v2 or x-nylon-signature header value.
 	 * @param string $secret    Webhook secret from the Nylon Pay dashboard.
 	 * @return bool True only when signature matches and payload is fresh (<= 300 s).
 	 */
@@ -186,11 +187,15 @@ class Nylon_Pay_API {
 			return false;
 		}
 
-		if ( 1 !== preg_match( '/^[0-9a-f]{64}$/', $signature ) ) {
+		if ( 1 === preg_match( '/^[0-9a-f]{128}$/', $signature ) ) {
+			$algorithm = 'sha512';
+		} elseif ( 1 === preg_match( '/^[0-9a-f]{64}$/', $signature ) ) {
+			$algorithm = 'sha256';
+		} else {
 			return false;
 		}
 
-		$expected = hash_hmac( 'sha256', $raw_body, $secret );
+		$expected = hash_hmac( $algorithm, $raw_body, $secret );
 
 		if ( ! hash_equals( $expected, $signature ) ) {
 			return false;
@@ -458,7 +463,15 @@ class Nylon_Pay_API {
 		$response_sig = isset( $data['_responseSignature'] ) && is_string( $data['_responseSignature'] )
 			? $data['_responseSignature']
 			: null;
-		if ( null === $response_sig || 1 !== preg_match( '/^[0-9a-f]{64}$/', $response_sig ) ) {
+		if ( null === $response_sig ) {
+			return null;
+		}
+
+		if ( 1 === preg_match( '/^[0-9a-f]{128}$/', $response_sig ) ) {
+			$algorithm = 'sha512';
+		} elseif ( 1 === preg_match( '/^[0-9a-f]{64}$/', $response_sig ) ) {
+			$algorithm = 'sha256';
+		} else {
 			return null;
 		}
 
@@ -470,7 +483,7 @@ class Nylon_Pay_API {
 		$signed_obj = clone $obj_envelope->data;
 		unset( $signed_obj->_responseSignature );
 
-		$expected_sig = hash_hmac( 'sha256', self::canonical_json( $signed_obj ), $this->api_secret );
+		$expected_sig = hash_hmac( $algorithm, self::canonical_json( $signed_obj ), $this->api_secret );
 		if ( ! hash_equals( $expected_sig, $response_sig ) ) {
 			return null;
 		}
